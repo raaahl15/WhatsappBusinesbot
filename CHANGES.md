@@ -14,6 +14,10 @@ Based on [lharries/whatsapp-mcp](https://github.com/lharries/whatsapp-mcp) at co
   - When no name is known, `@lid` chats show `+<phone>` instead of the raw ID.
   - Chats stored with only a number/ID as name are refreshed on connect, after
     app-state sync, and on contact/push-name/business-name events.
+- **Sent messages are stored.** Messages sent through the bridge API (text and
+  media) are saved as outgoing messages and bump the chat's last activity.
+  WhatsApp doesn't echo them back as events, so upstream never stored them.
+  Messages sent to a phone number go into the contact's existing `@lid` chat.
 - **QR as PNG.** If `QR_PNG_PATH` is set, the login QR is also written to that
   file as a PNG (useful when the terminal QR can't be scanned).
 
