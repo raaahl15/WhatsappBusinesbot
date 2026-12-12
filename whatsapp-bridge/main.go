@@ -205,7 +205,7 @@ type SendMessageRequest struct {
 }
 
 // Function to send a WhatsApp message
-func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message string, mediaPath string) (bool, string) {
+func sendWhatsAppMessage(client *whatsmeow.Client, messageStore *MessageStore, recipient string, message string, mediaPath string) (bool, string) {
 	if !client.IsConnected() {
 		return false, "Not connected to WhatsApp"
 	}
@@ -364,13 +364,66 @@ func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message str
 	}
 
 	// Send message
-	_, err = client.SendMessage(context.Background(), recipientJID, msg)
+	resp, err := client.SendMessage(context.Background(), recipientJID, msg)
 
 	if err != nil {
 		return false, fmt.Sprintf("Error sending message: %v", err)
 	}
 
+	// WhatsApp doesn't echo messages sent from this device back as events,
+	// so store the sent message ourselves to keep the local history complete.
+	if err := storeSentMessage(client, messageStore, recipientJID, msg, resp); err != nil {
+		fmt.Printf("Warning: message sent but not stored: %v\n", err)
+	}
+
 	return true, fmt.Sprintf("Message sent to %s", recipient)
+}
+
+// sentChatJID returns the chat JID to store a sent message under. A message
+// sent to a phone number goes into the existing @lid chat for that contact, if
+// there is one, so it doesn't end up in a separate duplicate chat.
+func sentChatJID(client *whatsmeow.Client, messageStore *MessageStore, recipientJID types.JID) types.JID {
+	if recipientJID.Server != types.DefaultUserServer {
+		return recipientJID
+	}
+	var exists int
+	if messageStore.db.QueryRow("SELECT COUNT(*) FROM chats WHERE jid = ?", recipientJID.String()).Scan(&exists) == nil && exists > 0 {
+		return recipientJID
+	}
+	if lid, err := client.Store.LIDs.GetLIDForPN(context.Background(), recipientJID); err == nil && !lid.IsEmpty() {
+		lid = lid.ToNonAD()
+		if messageStore.db.QueryRow("SELECT COUNT(*) FROM chats WHERE jid = ?", lid.String()).Scan(&exists) == nil && exists > 0 {
+			return lid
+		}
+	}
+	return recipientJID
+}
+
+// storeSentMessage saves a message sent through the bridge, the same way
+// handleMessage saves incoming ones.
+func storeSentMessage(client *whatsmeow.Client, messageStore *MessageStore, recipientJID types.JID, msg *waProto.Message, resp whatsmeow.SendResponse) error {
+	chat := sentChatJID(client, messageStore, recipientJID)
+	chatJID := chat.String()
+
+	sender := ""
+	if client.Store.ID != nil {
+		sender = client.Store.ID.User
+	}
+
+	timestamp := resp.Timestamp
+	if timestamp.IsZero() {
+		timestamp = time.Now()
+	}
+
+	name := GetChatName(client, messageStore, chat, chatJID, nil, "", waLog.Noop)
+	if err := messageStore.StoreChat(chatJID, name, timestamp); err != nil {
+		return fmt.Errorf("store chat: %w", err)
+	}
+
+	content := extractTextContent(msg)
+	mediaType, filename, url, mediaKey, fileSHA256, fileEncSHA256, fileLength := extractMediaInfo(msg)
+	return messageStore.StoreMessage(resp.ID, chatJID, sender, content, timestamp, true,
+		mediaType, filename, url, mediaKey, fileSHA256, fileEncSHA256, fileLength)
 }
 
 // Extract media info from a message
@@ -708,7 +761,7 @@ func startRESTServer(client *whatsmeow.Client, messageStore *MessageStore, port 
 		fmt.Println("Received request to send message", req.Message, req.MediaPath)
 
 		// Send the message
-		success, message := sendWhatsAppMessage(client, req.Recipient, req.Message, req.MediaPath)
+		success, message := sendWhatsAppMessage(client, messageStore, req.Recipient, req.Message, req.MediaPath)
 		fmt.Println("Message sent", success, message)
 		// Set response headers
 		w.Header().Set("Content-Type", "application/json")
