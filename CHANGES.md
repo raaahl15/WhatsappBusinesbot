@@ -32,6 +32,8 @@ Based on [lharries/whatsapp-mcp](https://github.com/lharries/whatsapp-mcp) at co
 
 - `deploy/whatsapp-bridge.service` and `deploy/install.sh` run the bridge as a
   systemd service. Guide (Indonesian): `docs/DEPLOY-VPS.md`.
+- `deploy/oracle-cloud-init.sh`: cloud-init script that sets everything up on
+  an Oracle Cloud Always Free Ubuntu instance (arm64 or amd64).
 
 ## Network hosts needed
 

@@ -8,6 +8,8 @@ WhatsApp  ⇄  whatsapp-bridge (systemd, 24 jam)  →  store/messages.db
                      └──────────  whatsapp-mcp-server (dijalankan oleh Claude Code)
 ```
 
+> **Pakai Oracle Cloud gratis?** Langsung ke bagian [Oracle Cloud (gratis)](#oracle-cloud-gratis). Script otomatisnya mengerjakan langkah 2–5 sendiri.
+
 ## 1. Kebutuhan
 
 - VPS Linux, misalnya **Ubuntu 22.04/24.04** atau **Debian 12**, minimal **1 GB RAM** dan 5 GB disk.
@@ -171,3 +173,52 @@ Simpan file backup di tempat aman, karena isinya kunci login.
 - **Riwayat chat atau media tidak terunduh**: pastikan VPS bisa mengakses `*.whatsapp.net` dan `web.whatsapp.com`. Ini biasanya hanya jadi masalah kalau VPS memakai firewall keluar yang ketat.
 - **`permission denied` saat MCP membaca database**: ulangi langkah 5 dan pastikan sudah login ulang.
 - **Nama kontak berupa angka**: kontak itu belum punya nama tersimpan maupun nama profil. Namanya terisi otomatis setelah WhatsApp mengirimkannya.
+
+## Oracle Cloud (gratis)
+
+Oracle Cloud punya paket **Always Free** yang gratis permanen. Syarat dan kuotanya bisa berubah, jadi cek halaman Always Free Oracle saat mendaftar. Script `deploy/oracle-cloud-init.sh` menginstal semuanya otomatis saat server pertama kali menyala.
+
+### A. Daftar akun
+
+1. Daftar di **https://signup.cloud.oracle.com**. Kamu perlu email, nomor HP, dan kartu kredit atau debit untuk verifikasi. Paket Always Free tidak menagih.
+2. Pilih **Home Region** yang dekat, misalnya **Singapore**. Home Region **tidak bisa diganti** setelah mendaftar, dan server gratis hanya bisa dibuat di region ini.
+
+### B. Buat server
+
+1. Buka **Menu ☰ → Compute → Instances → Create instance**.
+2. **Image:** klik *Change image* lalu pilih **Canonical Ubuntu 24.04**. Script ini mengasumsikan Ubuntu dengan user `ubuntu`.
+3. **Shape:** klik *Change shape* lalu pilih **Ampere → VM.Standard.A1.Flex**, misalnya 2 OCPU dan 12 GB RAM. Pastikan ada label *Always Free-eligible*.
+   - Kalau muncul *Out of capacity*, coba *Availability Domain* lain atau coba lagi beberapa jam kemudian.
+   - Alternatifnya **VM.Standard.E2.1.Micro** (AMD, 1 GB RAM). Cukup untuk bridge, dan script otomatis menambah swap 2 GB, tapi berat kalau ditambah Claude Code.
+4. **Networking:** biarkan default, dengan VCN baru dan subnet publik. Pastikan *Assign a public IPv4 address* menyala.
+5. **SSH keys:** pilih *Generate a key pair for me*, lalu **unduh private key-nya** (file `.key`). Tanpa file ini kamu tidak bisa masuk ke server.
+6. Buka **Show advanced options → Management → Initialization script → Paste cloud-init script**, lalu tempel **seluruh isi** `deploy/oracle-cloud-init.sh` dari repo ini.
+7. Klik **Create**. Tunggu sampai statusnya *Running*, lalu catat **Public IP address**-nya.
+
+Server **tidak perlu port apa pun selain SSH (22)**, dan port 22 sudah terbuka secara default. Jangan buka port 8080.
+
+### C. Tunggu instalasi selesai
+
+Dari laptop, dengan key yang tadi diunduh:
+
+```bash
+chmod 600 ~/Downloads/ssh-key-*.key
+ssh -i ~/Downloads/ssh-key-*.key ubuntu@IP-SERVER
+sudo tail -f /var/log/whatsapp-setup.log
+```
+
+Tunggu sampai muncul `WHATSAPP SETUP DONE`. Biasanya 5–10 menit, lebih lama di E2 Micro. Keluar dengan `Ctrl+C`.
+
+Kalau log berhenti dengan error, jalankan lagi bagian yang gagal secara manual mengikuti langkah 2–3 di atas, atau kirim isi lognya ke Claude untuk dibantu.
+
+### D. Scan QR dan sambungkan Claude
+
+1. **Scan QR:** ikuti langkah 4 di atas (`sudo journalctl -u whatsapp-bridge -f`).
+2. **Logout lalu login SSH lagi**, supaya user `ubuntu` masuk grup `whatsapp`. Script sudah menambahkannya.
+3. **Sambungkan Claude:** ikuti langkah 6 di atas. Repo sudah ada di `~/WhatsappBusinesbot`.
+
+### Catatan Oracle
+
+- **Server gratis yang menganggur bisa diambil kembali.** Oracle bisa menghentikan instance Always Free yang pemakaian CPU, jaringan, dan memorinya sangat rendah dalam waktu lama. Bridge WhatsApp tergolong sangat ringan. Kalau server kamu dihentikan, nyalakan lagi dari console. Data di boot volume tetap ada selama volume-nya tidak dihapus. Sebagian orang meng-upgrade akun ke *Pay As You Go* supaya aturan ini tidak berlaku, dan resource Always Free tetap tidak ditagih. Tapi resource lain yang ikut terpakai bisa ditagih, jadi pantau *Billing*.
+- **Firewall di dalam Ubuntu Oracle** (iptables) sudah memblokir semua port masuk kecuali SSH. Itu sesuai kebutuhan, jadi tidak perlu diubah.
+- **Backup** folder `store/` secara berkala (lihat bagian Perawatan). Kalau instance terhapus, kamu cukup scan QR ulang, tapi riwayat yang sudah tersimpan hilang.
