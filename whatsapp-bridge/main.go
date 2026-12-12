@@ -830,7 +830,12 @@ func startRESTServer(client *whatsmeow.Client, messageStore *MessageStore, port 
 	})
 
 	// Start the server
-	serverAddr := fmt.Sprintf(":%d", port)
+	// Listen on localhost only by default: the API has no authentication and
+	// can send messages as this account. Override with BRIDGE_ADDR.
+	serverAddr := os.Getenv("BRIDGE_ADDR")
+	if serverAddr == "" {
+		serverAddr = fmt.Sprintf("127.0.0.1:%d", port)
+	}
 	fmt.Printf("Starting REST API server on %s...\n", serverAddr)
 
 	// Run server in a goroutine so it doesn't block

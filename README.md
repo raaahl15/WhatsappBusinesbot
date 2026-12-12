@@ -1,3 +1,5 @@
+> **Menjalankan di VPS:** lihat [docs/DEPLOY-VPS.md](docs/DEPLOY-VPS.md). Perubahan dari upstream: [CHANGES.md](CHANGES.md).
+
 # WhatsApp MCP Server
 
 This is a Model Context Protocol (MCP) server for WhatsApp.
