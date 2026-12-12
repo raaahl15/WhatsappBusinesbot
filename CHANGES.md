@@ -18,8 +18,20 @@ Based on [lharries/whatsapp-mcp](https://github.com/lharries/whatsapp-mcp) at co
   media) are saved as outgoing messages and bump the chat's last activity.
   WhatsApp doesn't echo them back as events, so upstream never stored them.
   Messages sent to a phone number go into the contact's existing `@lid` chat.
+- **REST API listens on `127.0.0.1:8080` by default** (upstream: all
+  interfaces, no auth). Override with `BRIDGE_ADDR`.
 - **QR as PNG.** If `QR_PNG_PATH` is set, the login QR is also written to that
   file as a PNG (useful when the terminal QR can't be scanned).
+
+## whatsapp-mcp-server
+
+- `WHATSAPP_DB_PATH` and `WHATSAPP_API_BASE_URL` env vars override the database
+  path and bridge URL.
+
+## Deployment
+
+- `deploy/whatsapp-bridge.service` and `deploy/install.sh` run the bridge as a
+  systemd service. Guide (Indonesian): `docs/DEPLOY-VPS.md`.
 
 ## Network hosts needed
 

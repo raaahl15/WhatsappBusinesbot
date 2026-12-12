@@ -1,0 +1,30 @@
+[Unit]
+Description=WhatsApp bridge (whatsmeow) for WhatsApp MCP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=whatsapp
+Group=whatsapp
+WorkingDirectory=/opt/whatsapp-mcp/whatsapp-bridge
+ExecStart=/opt/whatsapp-mcp/whatsapp-bridge/whatsapp-bridge
+# REST API only on localhost (it has no authentication)
+Environment=BRIDGE_ADDR=127.0.0.1:8080
+# Login QR is also written here as a PNG while not logged in
+Environment=QR_PNG_PATH=/opt/whatsapp-mcp/whatsapp-bridge/store/qr.png
+Restart=always
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/whatsapp-mcp/whatsapp-bridge/store
+# Group-readable so members of the "whatsapp" group (your login user) can
+# run the MCP server, which reads store/messages.db
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
