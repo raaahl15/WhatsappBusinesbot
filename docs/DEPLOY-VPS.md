@@ -8,7 +8,7 @@ WhatsApp  ⇄  whatsapp-bridge (systemd, 24 jam)  →  store/messages.db
                      └──────────  whatsapp-mcp-server (dijalankan oleh Claude Code)
 ```
 
-> **Pakai Oracle Cloud gratis?** Langsung ke bagian [Oracle Cloud (gratis)](#oracle-cloud-gratis). Script otomatisnya mengerjakan langkah 2–5 sendiri.
+> **Pakai server gratis?** Langsung ke bagian [Oracle Cloud (gratis)](#oracle-cloud-gratis) atau [Google Cloud (gratis)](#google-cloud-gratis). Script otomatis `deploy/server-setup.sh` mengerjakan langkah 2–5 sendiri.
 
 ## 1. Kebutuhan
 
@@ -130,7 +130,7 @@ Claude Desktop menjalankan MCP server secara lokal lewat stdio. Ada dua pilihan:
   "mcpServers": {
     "whatsapp": {
       "command": "ssh",
-      "args": ["user@IP-VPS", "~/.local/bin/uv", "--directory", "/opt/whatsapp-mcp/whatsapp-mcp-server", "run", "main.py"]
+      "args": ["user@IP-VPS", "uv", "--directory", "/opt/whatsapp-mcp/whatsapp-mcp-server", "run", "main.py"]
     }
   }
 }
@@ -176,7 +176,7 @@ Simpan file backup di tempat aman, karena isinya kunci login.
 
 ## Oracle Cloud (gratis)
 
-Oracle Cloud punya paket **Always Free** yang gratis permanen. Syarat dan kuotanya bisa berubah, jadi cek halaman Always Free Oracle saat mendaftar. Script `deploy/oracle-cloud-init.sh` menginstal semuanya otomatis saat server pertama kali menyala.
+Oracle Cloud punya paket **Always Free** yang gratis permanen. Syarat dan kuotanya bisa berubah, jadi cek halaman Always Free Oracle saat mendaftar. Script `deploy/server-setup.sh` menginstal semuanya otomatis saat server pertama kali menyala.
 
 ### A. Daftar akun
 
@@ -194,7 +194,7 @@ Oracle Cloud punya paket **Always Free** yang gratis permanen. Syarat dan kuotan
    - Alternatifnya **VM.Standard.E2.1.Micro** (AMD, 1 GB RAM). Cukup untuk bridge, dan script otomatis menambah swap 2 GB, tapi berat kalau ditambah Claude Code.
 4. **Networking:** biarkan default, dengan VCN baru dan subnet publik. Pastikan *Assign a public IPv4 address* menyala.
 5. **SSH keys:** pilih *Generate a key pair for me*, lalu **unduh private key-nya** (file `.key`). Tanpa file ini kamu tidak bisa masuk ke server.
-6. Buka **Show advanced options → Management → Initialization script → Paste cloud-init script**, lalu tempel **seluruh isi** `deploy/oracle-cloud-init.sh` dari repo ini.
+6. Buka **Show advanced options → Management → Initialization script → Paste cloud-init script**, lalu tempel **seluruh isi** `deploy/server-setup.sh` dari repo ini.
 7. Klik **Create**. Tunggu sampai statusnya *Running*, lalu catat **Public IP address**-nya.
 
 Server **tidak perlu port apa pun selain SSH (22)**, dan port 22 sudah terbuka secara default. Jangan buka port 8080.
@@ -217,10 +217,62 @@ Kalau log berhenti dengan error, jalankan lagi bagian yang gagal secara manual m
 
 1. **Scan QR:** ikuti langkah 4 di atas (`sudo journalctl -u whatsapp-bridge -f`).
 2. **Logout lalu login SSH lagi**, supaya user `ubuntu` masuk grup `whatsapp`. Script sudah menambahkannya.
-3. **Sambungkan Claude:** ikuti langkah 6 di atas. Repo sudah ada di `~/WhatsappBusinesbot`.
+3. **Sambungkan Claude:** ikuti langkah 6 di atas. Repo sudah ada di `/opt/WhatsappBusinesbot`, dan `uv` sudah terpasang di `/usr/local/bin/uv`.
 
 ### Catatan Oracle
 
 - **Server gratis yang menganggur bisa diambil kembali.** Oracle bisa menghentikan instance Always Free yang pemakaian CPU, jaringan, dan memorinya sangat rendah dalam waktu lama. Bridge WhatsApp tergolong sangat ringan. Kalau server kamu dihentikan, nyalakan lagi dari console. Data di boot volume tetap ada selama volume-nya tidak dihapus. Sebagian orang meng-upgrade akun ke *Pay As You Go* supaya aturan ini tidak berlaku, dan resource Always Free tetap tidak ditagih. Tapi resource lain yang ikut terpakai bisa ditagih, jadi pantau *Billing*.
 - **Firewall di dalam Ubuntu Oracle** (iptables) sudah memblokir semua port masuk kecuali SSH. Itu sesuai kebutuhan, jadi tidak perlu diubah.
 - **Backup** folder `store/` secara berkala (lihat bagian Perawatan). Kalau instance terhapus, kamu cukup scan QR ulang, tapi riwayat yang sudah tersimpan hilang.
+
+## Google Cloud (gratis)
+
+Google Cloud punya **Free Tier** berupa satu server **e2-micro** (RAM 1 GB) yang gratis permanen, tapi **hanya di region AS**: `us-west1` (Oregon), `us-central1` (Iowa), atau `us-east1` (South Carolina). Server di region lain ditagih penuh. Syarat free tier bisa berubah, jadi cek halaman Free Tier Google Cloud saat mendaftar.
+
+### A. Daftar dan siapkan proyek
+
+1. Daftar di **https://console.cloud.google.com**. Kamu perlu kartu kredit atau debit (Visa/Mastercard yang bisa transaksi online internasional) untuk verifikasi.
+   - Akun baru biasanya juga mendapat kredit uji coba. Saat masa uji coba habis, Google bisa menghentikan server kecuali akun di-upgrade ke akun berbayar. Free Tier e2-micro tetap gratis setelah upgrade, tapi baca syaratnya di console.
+2. **Pasang alert anggaran dulu:** buka **Billing → Budgets & alerts → Create budget**, isi misalnya US$1, lalu aktifkan email alert. Dengan begitu kamu langsung tahu kalau ada yang ternyata ditagih.
+3. Buka **Compute Engine** dan klik **Enable** kalau diminta mengaktifkan API.
+
+### B. Buat server
+
+**Compute Engine → VM instances → Create instance**:
+
+1. **Region:** pilih `us-west1`, `us-central1`, atau `us-east1`.
+2. **Machine configuration:** pilih seri **E2**, lalu machine type **e2-micro**.
+3. **OS and storage → Change:**
+   - Operating system **Ubuntu**, version **Ubuntu 24.04 LTS** (x86/64).
+   - Boot disk type **Standard persistent disk**. Default-nya *Balanced*, yang **berbayar**.
+   - Ukuran **30 GB** atau kurang.
+4. **Networking:** biarkan *External IPv4 address* menyala (bridge butuh internet). **Jangan** centang *Allow HTTP/HTTPS traffic*.
+   - Dokumentasi resmi menyebut IP eksternal di Free Tier tidak ditagih, tapi ada laporan pengguna yang tetap ditagih sekitar US$3–4 per bulan untuk IPv4. Alert anggaran tadi akan memberi tahu kalau itu terjadi.
+5. **Advanced → Management → Automation → Startup script:** tempel **seluruh isi** `deploy/server-setup.sh` dari repo ini.
+6. Klik **Create**.
+
+### C. Tunggu instalasi selesai
+
+1. Di daftar VM instances, klik tombol **SSH** di samping server. Terminal akan terbuka di browser, jadi tidak perlu SSH key.
+2. Pantau instalasinya:
+   ```bash
+   sudo tail -f /var/log/whatsapp-setup.log
+   ```
+   Tunggu sampai muncul `WHATSAPP SETUP DONE`. Di e2-micro bisa 10–20 menit, karena build Go-nya lambat dengan RAM 1 GB. Keluar dengan `Ctrl+C`.
+
+### D. Scan QR dan sambungkan Claude
+
+1. **Scan QR:** ikuti langkah 4 di atas (`sudo journalctl -u whatsapp-bridge -f`).
+2. **Izinkan user kamu membaca database.** User login Google baru dibuat saat pertama kali SSH, jadi tambahkan sendiri:
+   ```bash
+   sudo usermod -aG whatsapp $USER
+   ```
+   Lalu tutup jendela SSH dan buka lagi.
+3. **Sambungkan Claude:** ikuti langkah 6 di atas. Repo ada di `/opt/WhatsappBusinesbot`, dan `uv` sudah terpasang.
+   - RAM 1 GB cukup untuk bridge. Claude Code juga bisa jalan, tapi lebih lambat dan memakai swap.
+
+### Catatan Google Cloud
+
+- **Startup script jalan setiap kali server boot**, tapi `server-setup.sh` hanya bekerja sekali: setelah selesai, script membuat file penanda `/var/lib/whatsapp-setup.done`. Untuk update kode, pakai `cd /opt/WhatsappBusinesbot && sudo git pull && sudo ./deploy/install.sh`.
+- **Firewall Google** secara default hanya membuka SSH dari luar. Itu sudah cukup, jadi jangan buka port 8080.
+- **Data keluar (egress):** Free Tier mencakup jumlah terbatas per bulan. Pesan WhatsApp biasa sangat kecil, tapi mengirim banyak foto atau video lewat bridge bisa menambah pemakaian.
