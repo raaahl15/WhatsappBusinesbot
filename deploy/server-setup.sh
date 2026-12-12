@@ -30,12 +30,15 @@ apt-get install -y git build-essential ffmpeg curl tmux
 
 # Small machines (e.g. 1 GB RAM: GCP e2-micro, Oracle E2.1.Micro): add swap
 # so the Go build doesn't run out of memory.
+# Not fatal: container-based VPS (OpenVZ/LXC) often don't allow swap.
 if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 2000000 ] && [ ! -f /swapfile ]; then
-  fallocate -l 2G /swapfile
-  chmod 600 /swapfile
-  mkswap /swapfile
-  swapon /swapfile
-  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  if fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile; then
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  else
+    echo "WARNING: could not enable swap (container VPS?). Continuing without it."
+    swapoff /swapfile 2>/dev/null || true
+    rm -f /swapfile
+  fi
 fi
 
 # Go (latest release, matching the CPU)

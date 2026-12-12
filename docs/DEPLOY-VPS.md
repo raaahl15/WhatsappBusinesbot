@@ -8,6 +8,8 @@ WhatsApp  ⇄  whatsapp-bridge (systemd, 24 jam)  →  store/messages.db
                      └──────────  whatsapp-mcp-server (dijalankan oleh Claude Code)
 ```
 
+> **VPS lokal Indonesia (bayar QRIS/e-wallet/VA)?** Lihat bagian [VPS lokal Indonesia](#vps-lokal-indonesia).
+>
 > **Pakai server gratis?** Langsung ke bagian [Oracle Cloud (gratis)](#oracle-cloud-gratis) atau [Google Cloud (gratis)](#google-cloud-gratis). Script otomatis `deploy/server-setup.sh` mengerjakan langkah 2–5 sendiri.
 
 ## 1. Kebutuhan
@@ -276,3 +278,36 @@ Google Cloud punya **Free Tier** berupa satu server **e2-micro** (RAM 1 GB) yang
 - **Startup script jalan setiap kali server boot**, tapi `server-setup.sh` hanya bekerja sekali: setelah selesai, script membuat file penanda `/var/lib/whatsapp-setup.done`. Untuk update kode, pakai `cd /opt/WhatsappBusinesbot && sudo git pull && sudo ./deploy/install.sh`.
 - **Firewall Google** secara default hanya membuka SSH dari luar. Itu sudah cukup, jadi jangan buka port 8080.
 - **Data keluar (egress):** Free Tier mencakup jumlah terbatas per bulan. Pesan WhatsApp biasa sangat kecil, tapi mengirim banyak foto atau video lewat bridge bisa menambah pemakaian.
+
+## VPS lokal Indonesia
+
+Cocok kalau kamu tidak punya kartu kredit. Banyak penyedia VPS lokal menerima QRIS, e-wallet, virtual account, atau transfer bank. Harga dan metode bayar berubah-ubah, jadi cek di halaman checkout penyedianya.
+
+### Pilih paket yang tepat
+
+- **Virtualisasi KVM.** Hindari OpenVZ/LXC: di sana swap dan beberapa pengaman systemd sering tidak jalan.
+- **OS Ubuntu 24.04** (atau 22.04).
+- **RAM minimal 1 GB.** 2 GB lebih nyaman kalau mau ikut menjalankan Claude Code.
+- **Disk minimal 10 GB.**
+- **Akses SSH sebagai root** (atau user dengan `sudo`).
+- **Bandwidth internasional.** Server WhatsApp ada di luar negeri. Paket yang bandwidth internasionalnya sangat kecil (misalnya 1 Mbps) tetap bisa dipakai untuk pesan teks, tapi sinkronisasi riwayat dan media jadi lambat.
+
+### Pasang
+
+1. Setelah VPS aktif, catat **IP**, **username** (biasanya `root`), dan **password** dari email atau panel penyedia.
+2. Masuk lewat SSH. Dari iPad atau HP, pakai aplikasi SSH seperti **Termius**: tambahkan host dengan IP, username, dan password tadi.
+3. Jalankan:
+   ```bash
+   apt-get update && apt-get install -y git
+   git clone https://github.com/raaahl15/WhatsappBusinesbot.git /opt/WhatsappBusinesbot
+   bash /opt/WhatsappBusinesbot/deploy/server-setup.sh
+   ```
+   (Tambahkan `sudo` di depan setiap perintah kalau kamu tidak login sebagai root.) Tunggu sampai muncul `WHATSAPP SETUP DONE`.
+4. **Scan QR:** jalankan `journalctl -u whatsapp-bridge -f`. QR di aplikasi SSH bisa terlalu besar atau terpotong. Perkecil font di aplikasinya, atau putar layar ke mode landscape.
+5. **Sambungkan Claude:** ikuti langkah 6 di atas. Repo ada di `/opt/WhatsappBusinesbot`.
+
+### Amankan VPS
+
+- **Ganti password root** dari email penyedia: `passwd`.
+- Lebih aman lagi, pakai **SSH key** dan matikan login dengan password. Termius bisa membuat key-nya.
+- Firewall: `ufw allow OpenSSH && ufw enable`. Jangan buka port 8080.
