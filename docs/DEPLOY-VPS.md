@@ -181,7 +181,9 @@ Oracle Cloud punya paket **Always Free** yang gratis permanen. Syarat dan kuotan
 ### A. Daftar akun
 
 1. Daftar di **https://signup.cloud.oracle.com**. Kamu perlu email, nomor HP, dan kartu kredit atau debit untuk verifikasi. Paket Always Free tidak menagih.
-2. Pilih **Home Region** yang dekat, misalnya **Singapore**. Home Region **tidak bisa diganti** setelah mendaftar, dan server gratis hanya bisa dibuat di region ini.
+2. Pilih **Home Region** yang dekat: **Indonesia North (Batam)** kalau ada di daftar, atau **Singapore**. Home Region **tidak bisa diganti** setelah mendaftar, dan server gratis hanya bisa dibuat di region ini.
+   - Pastikan dulu region yang dipilih menyediakan resource Always Free, terutama Ampere A1.
+   - Batam hanya punya satu availability domain. Kalau server A1 sering *Out of capacity*, tidak ada availability domain lain untuk dicoba, jadi harus menunggu.
 
 ### B. Buat server
 
