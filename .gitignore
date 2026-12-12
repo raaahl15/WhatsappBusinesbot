@@ -1,0 +1,13 @@
+*.db
+claude_desktop_config.json
+whatsapp.log
+# WhatsApp session keys and message database: never commit
+store/
+
+# Build output and local env
+whatsapp-bridge/whatsapp-bridge
+.venv/
+__pycache__/
+
+# QR login images
+whatsapp-qr*.png
